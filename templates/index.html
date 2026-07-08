@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Frame Grabber — YouTube Thumbnail Downloader</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+    :root {
+        --bg: #ffffff;
+        --surface: #f6f4f0;
+        --surface-raised: #ece9e2;
+        --text-primary: #1c1917;
+        --text-secondary: #6b6259;
+        --text-muted: #a49a8d;
+        --accent: #c1392b;
+        --accent-hover: #9e2e21;
+        --accent-soft: rgba(193, 57, 43, 0.08);
+        --border: #ddd7cc;
+        --success: #5f7d5b;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+        background: var(--bg);
+        color: var(--text-primary);
+        font-family: 'IBM Plex Sans', sans-serif;
+        min-height: 100vh;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    .sprockets {
+        display: flex;
+        gap: 10px;
+        padding: 10px 24px;
+        overflow: hidden;
+    }
+    .sprockets span {
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        background: var(--border);
+        flex-shrink: 0;
+    }
+
+    .wrap {
+        max-width: 880px;
+        margin: 0 auto;
+        padding: 0 24px 80px;
+    }
+
+    header {
+        padding: 48px 0 40px;
+        text-align: center;
+    }
+
+    .eyebrow {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.75rem;
+        letter-spacing: 0.25em;
+        color: var(--accent);
+        text-transform: uppercase;
+        margin-bottom: 14px;
+    }
+
+    h1 {
+        font-family: 'Bebas Neue', sans-serif;
+        font-size: clamp(2.6rem, 6vw, 4.2rem);
+        line-height: 0.95;
+        letter-spacing: 0.01em;
+        color: var(--text-primary);
+        max-width: 640px;
+        margin: 0 auto 16px;
+    }
+
+    .sub {
+        color: var(--text-secondary);
+        font-size: 1rem;
+        max-width: 460px;
+        margin: 0 auto;
+    }
+
+    .loader-deck {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 22px;
+        margin-top: 40px;
+        display: flex;
+        gap: 12px;
+    }
+
+  .loader-deck input {
+    flex: 1;
+    background: #000;          
+    border: 1px solid #444;    
+    border-radius: 4px;
+    padding: 14px 16px;
+    color: #fff;              
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.9rem;
+}
+
+
+    .loader-deck input::placeholder { color: var(--text-muted); }
+    .loader-deck input:focus {
+        outline: none;
+        border-color: var(--accent);
+    }
+
+    .btn-load {
+        background: var(--accent);
+        color: #fff;
+        border: none;
+        border-radius: 4px;
+        padding: 0 26px;
+        font-family: 'IBM Plex Mono', monospace;
+        font-weight: 500;
+        font-size: 0.85rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        cursor: pointer;
+        transition: background 0.15s ease;
+        white-space: nowrap;
+    }
+    .btn-load:hover { background: var(--accent-hover); }
+    .btn-load:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-load:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+
+    .status-line {
+        margin-top: 18px;
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.85rem;
+        color: var(--text-secondary);
+        min-height: 1.2em;
+    }
+    .status-line.error { color: var(--accent); }
+
+    .contact-sheet {
+        margin-top: 12px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        display: none;
+    }
+    .contact-sheet.visible { display: block; }
+
+    .sheet-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        padding: 18px 24px 6px;
+    }
+    .sheet-header .roll-id {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        letter-spacing: 0.05em;
+    }
+    .sheet-header .count {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.78rem;
+        color: var(--text-secondary);
+    }
+
+    .frames {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 18px;
+        padding: 18px 24px 24px;
+    }
+
+    .frame {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        overflow: hidden;
+        position: relative;
+        transition: border-color 0.15s ease;
+    }
+    .frame:hover { border-color: var(--text-muted); }
+
+    .frame.best { border-color: var(--accent); }
+
+    .pick-mark {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        width: 46px;
+        height: 46px;
+        border: 2.5px solid var(--accent);
+        border-radius: 50%;
+        transform: rotate(-8deg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.6rem;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        color: var(--accent);
+        text-align: center;
+        line-height: 1.1;
+        background: rgba(255, 255, 255, 0.82);
+        pointer-events: none;
+    }
+
+    .frame img {
+        width: 100%;
+        aspect-ratio: 16 / 9;
+        object-fit: cover;
+        display: block;
+        background: var(--surface-raised);
+    }
+
+    .frame-meta {
+        padding: 12px 14px 14px;
+    }
+
+    .frame-meta .label {
+        font-weight: 600;
+        font-size: 0.92rem;
+        margin-bottom: 2px;
+    }
+
+    .frame-meta .spec {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        margin-bottom: 12px;
+    }
+
+    .stamp-btn {
+        display: block;
+        width: 100%;
+        text-align: center;
+        background: transparent;
+        border: 1.5px solid var(--text-secondary);
+        color: var(--text-primary);
+        border-radius: 4px;
+        padding: 9px 0;
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.75rem;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        text-decoration: none;
+        transition: all 0.15s ease;
+    }
+    .stamp-btn:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+    }
+
+    .empty-note {
+        padding: 40px 24px;
+        text-align: center;
+        color: var(--text-muted);
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.85rem;
+        letter-spacing: 0.04em;
+    }
+
+    .spinner {
+        width: 14px;
+        height: 14px;
+        border: 2px solid var(--border);
+        border-top-color: var(--accent);
+        border-radius: 50%;
+        display: inline-block;
+        animation: spin 0.7s linear infinite;
+        vertical-align: middle;
+        margin-right: 8px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    footer {
+        text-align: center;
+        margin-top: 48px;
+        color: var(--text-muted);
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 0.72rem;
+        letter-spacing: 0.06em;
+    }
+
+    @media (max-width: 520px) {
+        .loader-deck { flex-direction: column; }
+    }
+</style>
+</head>
+<body>
+
+<div class="sprockets" aria-hidden="true">
+    <span></span><span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span><span></span>
+    <span></span><span></span><span></span><span></span><span></span><span></span>
+</div>
+
+<div class="wrap">
+    <header>
+        <div class="eyebrow"></div>
+        <h1>YOUTUBE THUMBNAIL DOWNLOADER.</h1>
+       
+    </header>
+
+    <div class="loader-deck">
+        <input
+            type="url"
+            id="url-input"
+            placeholder="Paste the url or link......"
+            autocomplete="off"
+        />
+        <button class="btn-load" id="load-btn" onclick="loadThumbnails()">Download</button>
+    </div>
+
+    <div class="status-line" id="status-line"></div>
+
+    <div class="contact-sheet" id="contact-sheet">
+        <div class="sheet-header">
+            <span class="roll-id" id="roll-id"></span>
+            <span class="count" id="frame-count"></span>
+        </div>
+        <div class="frames" id="frames"></div>
+    </div>
+
+    <footer>NO FILE EVER TOUCHES THE SERVER DISK — STREAMED DIRECT FROM YOUTUBE</footer>
+</div>
+
+<script>
+async function loadThumbnails() {
+    const input = document.getElementById('url-input');
+    const url = input.value.trim();
+    const statusLine = document.getElementById('status-line');
+    const sheet = document.getElementById('contact-sheet');
+    const framesEl = document.getElementById('frames');
+    const loadBtn = document.getElementById('load-btn');
+
+    statusLine.classList.remove('error');
+    sheet.classList.remove('visible');
+    framesEl.innerHTML = '';
+
+    if (!url) {
+        statusLine.textContent = 'Paste a YouTube URL first.';
+        statusLine.classList.add('error');
+        return;
+    }
+
+    loadBtn.disabled = true;
+    statusLine.innerHTML = '<span class="spinner"></span>Checking available resolutions...';
+
+    try {
+        const response = await fetch(`/get-thumbnails?url=${encodeURIComponent(url)}`);
+        const result = await response.json();
+
+        if (result.status !== 'success') {
+            statusLine.textContent = result.message;
+            statusLine.classList.add('error');
+            return;
+        }
+
+        statusLine.textContent = '';
+        renderFrames(result.video_id, result.thumbnails);
+    } catch (err) {
+        statusLine.textContent = `Network error: ${err.message}`;
+        statusLine.classList.add('error');
+    } finally {
+        loadBtn.disabled = false;
+    }
+}
+
+function renderFrames(videoId, thumbnails) {
+    const sheet = document.getElementById('contact-sheet');
+    const framesEl = document.getElementById('frames');
+    const rollId = document.getElementById('roll-id');
+    const frameCount = document.getElementById('frame-count');
+
+    rollId.textContent = `ROLL · ${videoId}`;
+    frameCount.textContent = `${thumbnails.length} frame${thumbnails.length > 1 ? 's' : ''} found`;
+
+    framesEl.innerHTML = '';
+
+    thumbnails.forEach((thumb, index) => {
+        const isBest = index === 0;
+        const card = document.createElement('div');
+        card.className = 'frame' + (isBest ? ' best' : '');
+
+        const sizeKb = Math.round(thumb.size / 1024);
+        const downloadUrl = `/download-thumbnail?video_id=${videoId}&quality=${thumb.quality}`;
+
+        card.innerHTML = `
+            ${isBest ? '<div class="pick-mark">BEST<br>PRINT</div>' : ''}
+            <img src="${thumb.preview_url}" alt="${thumb.label} thumbnail" loading="lazy" />
+            <div class="frame-meta">
+                <div class="label">${thumb.label}</div>
+                <div class="spec">${thumb.dimensions} · ${sizeKb} KB</div>
+                <a class="stamp-btn" href="${downloadUrl}" download>Save Print</a>
+            </div>
+        `;
+        framesEl.appendChild(card);
+    });
+
+    sheet.classList.add('visible');
+}
+
+document.getElementById('url-input').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') loadThumbnails();
+});
+</script>
+
+</body>
+</html>
